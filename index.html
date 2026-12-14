@@ -1,0 +1,441 @@
+<!doctype html>
+<html lang="en" data-mode="night" data-rose="0">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Aksa Fatima · koi pond</title>
+<meta name="description" content="hi, I'm Aksa Fatima. A quiet koi pond to wander through.">
+<meta name="theme-color" content="#0b3a40">
+<style>
+  :root{
+    --ink:#eafaf5; --ink-soft:rgba(234,250,245,.78);
+    --pill-bg:rgba(255,255,255,.14); --pill-bd:rgba(255,255,255,.38); --pill-ink:#f4fffb;
+    --glow:0 2px 22px rgba(0,28,34,.6);
+  }
+  html[data-mode="day"]{ --ink:#12474a; --ink-soft:rgba(18,71,74,.78);
+    --pill-bg:rgba(255,255,255,.5); --pill-bd:rgba(18,71,74,.25); --pill-ink:#12474a; --glow:0 2px 22px rgba(255,255,255,.7); }
+  html[data-rose="1"][data-mode="night"]{ --ink:#ffe9ef; --ink-soft:rgba(255,233,239,.8); --glow:0 2px 22px rgba(60,10,30,.55); }
+  html[data-rose="1"][data-mode="day"]{ --ink:#5b2a3a; --ink-soft:rgba(91,42,58,.78); --pill-ink:#5b2a3a; --pill-bd:rgba(91,42,58,.25); }
+  *{box-sizing:border-box}
+  html,body{margin:0;height:100%;overflow:hidden;background:#0b3a40;overscroll-behavior:none}
+  body{font-family:"Iowan Old Style","Palatino Linotype",Palatino,"Book Antiqua",Georgia,serif;color:var(--ink);
+    -webkit-tap-highlight-color:transparent;-webkit-font-smoothing:antialiased}
+  #pond{position:fixed;inset:0;width:100vw;height:100dvh;display:block;touch-action:none;cursor:default}
+  .hero{position:fixed;inset:0;display:grid;place-content:center;text-align:center;padding:0 7vw;pointer-events:none;
+    padding-bottom:4vh}
+  .hero h1{margin:0;font-weight:300;letter-spacing:.01em;font-size:clamp(2.3rem,8.2vw,5.4rem);line-height:1.05;
+    text-shadow:var(--glow);transition:color 1.4s ease}
+  .hero h1 em{font-style:italic;font-weight:300}
+  .hero p{margin:1.1rem auto 0;max-width:30ch;font-size:clamp(1rem,2.6vw,1.3rem);line-height:1.5;color:var(--ink-soft);
+    text-shadow:var(--glow);font-style:italic;transition:color 1.4s ease}
+  .pills{position:fixed;inset:0;pointer-events:none;overflow:hidden}
+  .pill{position:absolute;left:0;top:0;pointer-events:auto;display:inline-flex;align-items:center;gap:.5em;
+    min-height:44px;padding:0 1.15em;border-radius:999px;text-decoration:none;color:var(--pill-ink);
+    background:var(--pill-bg);border:1px solid var(--pill-bd);font:500 .95rem/1 "Iowan Old Style",Palatino,Georgia,serif;
+    letter-spacing:.04em;white-space:nowrap;will-change:transform;opacity:0;
+    box-shadow:0 6px 24px rgba(0,30,35,.22),inset 0 1px 0 rgba(255,255,255,.35);
+    transition:opacity .9s ease,background .3s,color 1.4s,border-color 1.4s}
+  .pill.on{opacity:1}
+  .pill:hover,.pill:focus-visible{background:rgba(255,255,255,.3);outline:none}
+  .pill:focus-visible{box-shadow:0 0 0 3px rgba(255,255,255,.7)}
+  .pill i{font-style:normal;opacity:.7}
+  .hint{position:fixed;left:0;right:0;bottom:max(18px,env(safe-area-inset-bottom));text-align:center;font-size:.8rem;
+    letter-spacing:.14em;text-transform:lowercase;color:var(--ink-soft);opacity:.55;pointer-events:none;transition:opacity 1.2s}
+  .hint.gone{opacity:0}
+  .sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+  html.nogl .sr{position:fixed;left:50%;bottom:20px;width:auto;height:auto;clip:auto;transform:translateX(-50%);display:flex;gap:1rem}
+  html.nogl .sr a{color:var(--ink)}
+  html.nogl body{background:radial-gradient(120% 90% at 50% 40%,#1b6a70,#082d33)}
+  @media (prefers-reduced-motion:reduce){.pill,.hero h1,.hero p,.hint{transition:none}}
+</style>
+</head>
+<body>
+<canvas id="pond" aria-hidden="true"></canvas>
+<main class="hero">
+  <h1>hi, I’m <em>Aksa Fatima</em></h1>
+  <p>welcome to my little pond. Follow a koi to find me elsewhere.</p>
+</main>
+<div class="pills" id="pills"></div>
+<div class="hint" id="hint">move closer · tap the water</div>
+<nav class="sr" aria-label="Aksa’s links">
+  <a href="https://www.linkedin.com/in/aksa-fatima-5273a33ab" target="_blank" rel="noopener">LinkedIn</a>
+  <a href="https://github.com/aksa4you" target="_blank" rel="noopener">GitHub</a>
+  <a href="https://invite.duolingo.com/BDHTZTB5CWWKSFLBJGHL62ZYD4" target="_blank" rel="noopener">Duolingo</a>
+</nav>
+
+<script>
+(()=>{
+'use strict';
+/* ---------- config ---------- */
+const BASES=['public/pond/','/pond/','pond/'];            // where the .webp art lives
+const KOI=['kohaku','sanke','showa','tancho','gold','platinum','pink','skyblue','ogon-orange','goshiki'];
+const PADS=['pad0','pad1','pad2'], LOTUS=['lotus0','lotus1'], PETALS=['petal0','petal1','petal2','petal3'];
+const LINKS={ kohaku:['linkedin','https://www.linkedin.com/in/aksa-fatima-5273a33ab'],
+              sanke:['github','https://github.com/aksa4you'],
+              skyblue:['duolingo','https://invite.duolingo.com/BDHTZTB5CWWKSFLBJGHL62ZYD4'] };
+
+const html=document.documentElement, canvas=document.getElementById('pond');
+const rmq=matchMedia('(prefers-reduced-motion: reduce)'); let reduce=rmq.matches;
+rmq.addEventListener?.('change',e=>{reduce=e.matches});
+const MF=()=>reduce?.28:1;
+
+const gl=canvas.getContext('webgl',{alpha:false,antialias:false,premultipliedAlpha:true,powerPreference:'high-performance'});
+if(!gl){html.classList.add('nogl');document.getElementById('hint').remove();return;}
+const hiP=gl.getShaderPrecisionFormat(gl.FRAGMENT_SHADER,gl.HIGH_FLOAT);
+const PREC=(hiP&&hiP.precision>0)?'highp':'mediump';
+
+/* ---------- shaders ---------- */
+const SHARED=`
+precision ${PREC} float;
+uniform vec2 u_res; uniform float u_dpr; uniform float u_time; uniform float u_day; uniform float u_rose;
+uniform vec4 u_rip[16];
+vec3 deepC(){ return mix(mix(vec3(.025,.19,.215),vec3(.53,.76,.69),u_day), mix(vec3(.27,.10,.16),vec3(.85,.62,.69),u_day), u_rose); }
+vec3 shalC(){ return mix(mix(vec3(.10,.42,.43),vec3(.83,.94,.87),u_day), mix(vec3(.56,.29,.37),vec3(.97,.83,.87),u_day), u_rose); }
+vec2 ripples(vec2 p, out float h){
+  vec2 g=vec2(0.); h=0.;
+  for(int i=0;i<16;i++){
+    vec4 r=u_rip[i]; if(r.w<=0.) continue;
+    vec2 d=p-r.xy; float rr=length(d)+1e-3;
+    float front=r.z*150.; float x=rr-front; float w=20.+r.z*16.;
+    float env=exp(-x*x/(2.*w*w)); float fade=exp(-r.z*.85)*r.w; float k=.15;
+    float s=sin(x*k), c=cos(x*k);
+    h+=s*env*fade;
+    g+=d/rr*((c*k*env - s*x/(w*w)*env)*fade);
+  }
+  return g;
+}
+float caustic(vec2 uv,float t){
+  vec2 p=mod(uv*6.28318,6.28318)-250.; vec2 i=p; float c=1.; float inten=.005;
+  for(int n=0;n<4;n++){ float t2=t*(1.-3.5/float(n+1)); i=p+vec2(cos(t2-i.x)+sin(t2+i.y),sin(t2-i.y)+cos(t2+i.x));
+    c+=1./length(vec2(p.x/(sin(i.x+t2)/inten),p.y/(cos(i.y+t2)/inten))); }
+  c/=4.; c=1.17-pow(c,1.4); return pow(abs(c),8.);
+}
+vec2 ambient(vec2 p,float t){
+  return .05*vec2(sin(p.y*.011+t*.55)+sin(p.y*.027-t*.7+p.x*.01), cos(p.x*.013+t*.45)+cos(p.x*.03+t*.6-p.y*.012));
+}
+float hash(vec2 p){ return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5453); }
+`;
+const VS_QUAD=`attribute vec2 a_p; void main(){ gl_Position=vec4(a_p,0.,1.); }`;
+const FS_FLOOR=SHARED+`
+uniform sampler2D u_floor;
+void main(){
+  vec2 p=vec2(gl_FragCoord.x, u_res.y*u_dpr-gl_FragCoord.y)/u_dpr;
+  float h; vec2 g=ripples(p,h)+ambient(p,u_time);
+  vec2 uv=(p+g*16.)/880.;
+  vec3 fl=texture2D(u_floor,uv).rgb;
+  float lum=dot(fl,vec3(.3,.5,.2));
+  vec3 col=mix(deepC(),shalC(),clamp(lum*1.05,0.,1.))*(.78+.5*fl);
+  // soft depth: a touch deeper toward the middle
+  vec2 q=p/u_res-.5; col=mix(col,deepC(),.22*smoothstep(.7,0.,length(q)));
+  // caustics
+  float ca=caustic((p+g*30.)/430.,u_time*.55+3.)*.9+caustic((p+g*20.)/290.+.37,u_time*.4)*.5;
+  col+=ca*mix(vec3(.30,.62,.58),vec3(.72,.86,.74),u_day)*mix(.42,.30,u_day)*mix(vec3(1.),vec3(1.2,.8,.9),u_rose);
+  col=mix(col,mix(vec3(.80,.93,.87),vec3(.96,.82,.87),u_rose),u_day*.45); // milky day
+  // ripple glints
+  vec3 n=normalize(vec3(-g*7.,1.)); float sp=pow(max(dot(n,normalize(vec3(-.35,-.55,.75))),0.),38.);
+  col+=sp*mix(vec3(.55,.8,.75),vec3(1.,.97,.9),u_day)*.55+abs(h)*.05;
+  gl_FragColor=vec4(col,1.);
+}`;
+const FS_OVER=SHARED+`
+uniform vec2 u_moon; uniform float u_moonR;
+void main(){
+  vec2 p=vec2(gl_FragCoord.x, u_res.y*u_dpr-gl_FragCoord.y)/u_dpr;
+  float h; vec2 g=ripples(p,h)+ambient(p,u_time);
+  vec3 add=vec3(0.);
+  // weak caustic shimmer on top of everything
+  add+=caustic((p+g*24.)/380.+.2,u_time*.5+1.)*mix(vec3(.2,.42,.4),vec3(.4,.5,.42),u_day)*.22;
+  // moon reflection (night: crescent, day: pale sun)
+  vec2 pm=p-u_moon; pm.x+=sin(pm.y*.085+u_time*1.1)*3.2+g.x*34.; pm.y+=g.y*34.+sin(pm.x*.05+u_time*.7)*1.5;
+  float R=u_moonR; float rad=length(pm*vec2(1.,.86));
+  float disc=smoothstep(R,R*.86,rad);
+  float carve=smoothstep(R*.92,R*.78,length(pm-vec2(R*.42,-R*.24)))*(1.-u_day)*.96;
+  float core=disc*(1.-carve);
+  float halo=exp(-pow(rad/(R*2.1),2.));
+  vec3 mc=mix(vec3(.86,.98,.93),vec3(1.,.97,.86),u_day);
+  mc=mix(mc,vec3(1.,.9,.92),u_rose*.6);
+  add+=mc*(core*mix(.85,.55,u_day)+halo*mix(.30,.22,u_day));
+  // amber star glints (a nod to string lights)
+  vec2 cell=floor(p/92.); vec2 f=p-cell*92.;
+  float rn=hash(cell); vec2 sp=vec2(24.+hash(cell+3.1)*44.,24.+hash(cell+7.7)*44.);
+  vec2 d=f-sp; float tw=pow(max(0.,sin(u_time*(.5+rn*.9)+rn*40.)),10.);
+  float st=(exp(-dot(d,d)/7.)+.55*(exp(-abs(d.x)*.30-abs(d.y)*1.7)+exp(-abs(d.y)*.30-abs(d.x)*1.7)))*tw*step(.5,rn);
+  add+=st*mix(vec3(1.,.8,.45),vec3(1.,.97,.9),u_day)*mix(.55,.28,u_day);
+  // vignette
+  vec2 q=(p/u_res-.5)*vec2(u_res.x/u_res.y*.75+.25,1.);
+  float v=smoothstep(.28,.95,length(q*vec2(1.,1.15)));
+  float va=v*mix(.62,.34,u_day);
+  vec3 vc=deepC()*mix(.28,.62,u_day);
+  gl_FragColor=vec4(add+vc*va, va);
+}`;
+const VS_MESH=`
+attribute vec2 a_uv; uniform vec2 u_res,u_pos,u_size,u_off; uniform float u_rot,u_ph,u_amp,u_turn,u_fin; varying vec2 v_uv;
+void main(){
+  float u=a_uv.x, v=a_uv.y;
+  vec2 l=vec2((u-.5)*u_size.x,(v-.5)*u_size.y);
+  float e=abs(v-.5)*2.;
+  if(u_amp>0.||u_fin>0.){
+    float tw=pow(u,1.25);
+    float dy=u_amp*u_size.x*.085*sin(u_ph-5.4*u)*(.04+.96*tw);
+    dy-=u_turn*u*u*u_size.x*.17;
+    l.x+=u_fin*u_size.x*.030*sin(u_ph*1.1-6.*u+1.2)*e*(.35+u);
+    l.y*=1.+u_fin*.085*sin(u_ph*.9-3.*u+.6)*(.4+u);
+    l.y+=dy+u_fin*u_size.y*.03*sin(u_ph*1.3-9.*u)*e*e*(.3+u);
+  }
+  float c=cos(u_rot), s=sin(u_rot);
+  vec2 w=vec2(c*l.x-s*l.y, s*l.x+c*l.y)+u_pos+u_off;
+  gl_Position=vec4(w.x/u_res.x*2.-1., 1.-w.y/u_res.y*2., 0., 1.);
+  v_uv=a_uv;
+}`;
+const FS_MESH=`
+precision ${PREC} float;
+varying vec2 v_uv; uniform sampler2D u_tex; uniform float u_alpha,u_mode,u_koi; uniform vec3 u_water;
+void main(){
+  vec4 c=texture2D(u_tex,v_uv);
+  if(u_koi>.5){
+    float e=abs(v_uv.y-.5)*2.;
+    float f=1.-.42*smoothstep(.62,1.,e);       // fin tips
+    f*=1.-.6*smoothstep(.82,1.,v_uv.x);         // tail tips -> ~40%
+    c*=f;
+  }
+  if(u_mode>.5){ gl_FragColor=vec4(0.,.03,.045,1.)*c.a*.30*u_alpha; }
+  else { c.rgb=mix(c.rgb,u_water*c.a,u_koi>.5?.13:.04); gl_FragColor=c*u_alpha; }
+}`;
+function prog(vs,fs){
+  const mk=(t,s)=>{const o=gl.createShader(t);gl.shaderSource(o,s);gl.compileShader(o);
+    if(!gl.getShaderParameter(o,gl.COMPILE_STATUS))console.error(gl.getShaderInfoLog(o));return o};
+  const p=gl.createProgram();gl.attachShader(p,mk(gl.VERTEX_SHADER,vs));gl.attachShader(p,mk(gl.FRAGMENT_SHADER,fs));
+  gl.linkProgram(p);const U={};const n=gl.getProgramParameter(p,gl.ACTIVE_UNIFORMS);
+  for(let i=0;i<n;i++){const a=gl.getActiveUniform(p,i);const nm=a.name.replace('[0]','');U[nm]=gl.getUniformLocation(p,a.name);}
+  return {p,U};
+}
+const PF=prog(VS_QUAD,FS_FLOOR), PO=prog(VS_QUAD,FS_OVER), PM=prog(VS_MESH,FS_MESH);
+
+/* geometry */
+const quad=gl.createBuffer();gl.bindBuffer(gl.ARRAY_BUFFER,quad);
+gl.bufferData(gl.ARRAY_BUFFER,new Float32Array([-1,-1,1,-1,-1,1,1,1]),gl.STATIC_DRAW);
+const NX=30,NY=8,uvs=[],idx=[];
+for(let j=0;j<=NY;j++)for(let i=0;i<=NX;i++)uvs.push(i/NX,j/NY);
+for(let j=0;j<NY;j++)for(let i=0;i<NX;i++){const a=j*(NX+1)+i,b=a+1,c=a+NX+1,d=c+1;idx.push(a,b,c,b,d,c);}
+const meshUV=gl.createBuffer();gl.bindBuffer(gl.ARRAY_BUFFER,meshUV);gl.bufferData(gl.ARRAY_BUFFER,new Float32Array(uvs),gl.STATIC_DRAW);
+const meshIdx=gl.createBuffer();gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER,meshIdx);gl.bufferData(gl.ELEMENT_ARRAY_BUFFER,new Uint16Array(idx),gl.STATIC_DRAW);
+
+/* textures */
+gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL,true);
+function emptyTex(r,g,b,a){const t=gl.createTexture();gl.bindTexture(gl.TEXTURE_2D,t);
+  gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,1,1,0,gl.RGBA,gl.UNSIGNED_BYTE,new Uint8Array([r,g,b,a]));return t;}
+const pow2=n=>(n&(n-1))===0;
+function loadTex(name,{repeat=false}={}){
+  const rec={tex:emptyTex(120,150,150,255),ready:false,w:1,h:1,t0:0};
+  let bi=0; const img=new Image();
+  img.onload=()=>{
+    gl.bindTexture(gl.TEXTURE_2D,rec.tex);
+    gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL,!repeat);
+    gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,gl.RGBA,gl.UNSIGNED_BYTE,img);
+    const mip=pow2(img.width)&&pow2(img.height);
+    if(repeat&&mip){gl.generateMipmap(gl.TEXTURE_2D);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MIN_FILTER,gl.LINEAR_MIPMAP_LINEAR);
+      gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_S,gl.REPEAT);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_T,gl.REPEAT);}
+    else{gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MIN_FILTER,gl.LINEAR);
+      gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_S,gl.CLAMP_TO_EDGE);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_T,gl.CLAMP_TO_EDGE);}
+    gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MAG_FILTER,gl.LINEAR);
+    rec.w=img.width;rec.h=img.height;rec.ready=true;rec.t0=performance.now();
+  };
+  img.onerror=()=>{ if(++bi<BASES.length) img.src=BASES[bi]+name+'.webp'; };
+  img.src=BASES[0]+name+'.webp';
+  return rec;
+}
+const floorTex=loadTex('floor',{repeat:true});
+const T={}; [...KOI,...PADS,...LOTUS,...PETALS].forEach(n=>T[n]=loadTex(n));
+
+/* ---------- state ---------- */
+let W=innerWidth,H=innerHeight,DPR=1,vmin=600,L=240;
+let dprCap=Math.min(devicePixelRatio||1,(matchMedia('(pointer:coarse)').matches?1.5:1.75));
+function resize(){
+  W=innerWidth;H=innerHeight;DPR=Math.max(.7,Math.min(devicePixelRatio||1,dprCap));
+  canvas.width=Math.round(W*DPR);canvas.height=Math.round(H*DPR);
+  vmin=Math.min(W,H);L=Math.max(150,Math.min(300,vmin*.31));
+  gl.viewport(0,0,canvas.width,canvas.height);
+}
+addEventListener('resize',resize);resize();
+
+const rnd=(a,b)=>a+Math.random()*(b-a), TAU=Math.PI*2;
+const wrapA=a=>{a=(a+Math.PI)%TAU;if(a<0)a+=TAU;return a-Math.PI;};
+const clamp=(x,a,b)=>Math.max(a,Math.min(b,x));
+
+const rips=new Float32Array(64), ripB=new Float32Array(16).fill(-99), ripS=new Float32Array(16); let ripI=0;
+function ripple(x,y,s=1,t=now){ripB[ripI]=t;ripS[ripI]=s;rips[ripI*4]=x;rips[ripI*4+1]=y;ripI=(ripI+1)%16;}
+let now=0;
+
+const koi=KOI.map((name,i)=>({name,i,mult:rnd(.88,1.12),
+  pos:{x:rnd(.1,.9)*W,y:rnd(.12,.9)*H},th:rnd(0,TAU),v:30,base:rnd(26,46),ph:rnd(0,TAU),turn:0,sm:0,
+  tx:rnd(0,W),ty:rnd(0,H),tNext:rnd(2,6),fleeT:0,boost:1,orbA:rnd(0,TAU),orbR:rnd(70,170),dir:Math.random()<.5?1:-1,
+  attn:rnd(0,1),wake:rnd(0,2),hold:0}));
+
+const pads=[ {n:PADS[0],x:.24,y:.27,s:.25,ph:0.4,rot:.3,sp:.012},{n:PADS[1],x:.87,y:.57,s:.20,ph:2.1,rot:2.1,sp:-.010},{n:PADS[2],x:.40,y:.87,s:.18,ph:4.0,rot:4.0,sp:.014} ];
+const lotuses=[ {n:LOTUS[0],x:.14,y:.70,s:.27,ph:1.0,rot:.5,pop:0},{n:LOTUS[1],x:.76,y:.80,s:.23,ph:3.3,rot:3.4,pop:0} ];
+const petals=PETALS.map((n,i)=>({n,x:rnd(0,W),y:rnd(0,H),vx:rnd(5,11)*(i%2?-1:1),vy:rnd(-4,5),rot:rnd(0,TAU),ph:rnd(0,TAU)}));
+
+/* ---------- pointer ---------- */
+const ptr={x:W/2,y:H/2,active:false,last:-9,touch:false,down:false};
+canvas.addEventListener('pointermove',e=>{ptr.x=e.clientX;ptr.y=e.clientY;ptr.last=now;ptr.touch=e.pointerType!=='mouse';ptr.active=true;});
+canvas.addEventListener('pointerleave',e=>{if(e.pointerType==='mouse')ptr.active=false;});
+canvas.addEventListener('pointerup',e=>{ptr.down=false;if(e.pointerType!=='mouse'){setTimeout(()=>{if(!ptr.down)ptr.active=false;},900);}});
+canvas.addEventListener('pointercancel',()=>{ptr.down=false;ptr.active=false;});
+
+let dayT=0,roseT=0,dayV=0,roseV=0,lotusTaps=0,lotusLast=-99;
+const moon=()=>({x:W*(W<600?.8:.84),y:H*(W<600?.14:.2),r:clamp(vmin*.055,24,50)});
+function tapAt(x,y){
+  hint.classList.add('gone');
+  const m=moon();
+  if(Math.hypot(x-m.x,y-m.y)<Math.max(46,m.r*1.9)){ dayT=dayT?0:1; html.dataset.mode=dayT?'day':'night';
+    document.querySelector('meta[name=theme-color]').content=dayT?'#cfe9dc':'#0b3a40';
+    ripple(m.x,m.y,1.2);ripple(m.x,m.y,.6,now+.18); return; }
+  for(const lo of lotuses){ const sz=Math.max(110,vmin*lo.s)*1.0, c=lotusPos(lo,sz);
+    if(Math.hypot(x-c.x,y-c.y)<sz*.5){ lo.pop=1; ripple(c.x,c.y,.9);
+      if(now-lotusLast>8)lotusTaps=0; lotusLast=now; lotusTaps++;
+      if(lotusTaps>=5){lotusTaps=0;roseT=roseT?0:1;html.dataset.rose=roseT?'1':'0';ripple(c.x,c.y,1.3);ripple(c.x,c.y,.7,now+.2);}
+      return; } }
+  ripple(x,y,1);
+  const R=Math.max(W,H)*.6;
+  for(const k of koi){ const dx=k.pos.x-x,dy=k.pos.y-y,d=Math.hypot(dx,dy)+1; const sc=clamp(1-d/R,.12,1)*(reduce?.4:1);
+    k.fleeT=.9+1.4*sc; k.fleeT0=k.fleeT; k.boost=1+2.6*sc; const a=Math.atan2(dy,dx)+rnd(-.55,.55);
+    k.tx=k.pos.x+Math.cos(a)*420;k.ty=k.pos.y+Math.sin(a)*420; }
+}
+canvas.addEventListener('pointerdown',e=>{ptr.down=true;ptr.x=e.clientX;ptr.y=e.clientY;ptr.last=now;ptr.active=true;ptr.touch=e.pointerType!=='mouse';ptr.tapT=now;tapAt(e.clientX,e.clientY);});
+canvas.addEventListener('pointermove',e=>{ canvas.style.cursor=nearSecret(e.clientX,e.clientY)?'pointer':'default'; });
+function nearSecret(x,y){const m=moon();if(Math.hypot(x-m.x,y-m.y)<Math.max(46,m.r*1.9))return true;
+  for(const lo of lotuses){const sz=Math.max(110,vmin*lo.s),c=lotusPos(lo,sz);if(Math.hypot(x-c.x,y-c.y)<sz*.5)return true;}return false;}
+function lotusPos(lo,sz){return {x:clamp(lo.x*W+Math.sin(now*.23+lo.ph)*7,sz*.5+8,W-sz*.5-8),y:clamp(lo.y*H+Math.cos(now*.19+lo.ph)*6,sz*.5+8,H-sz*.5-8)};}
+
+/* ---------- pills ---------- */
+const hint=document.getElementById('hint'), pillBox=document.getElementById('pills');
+const pills=[];
+for(const k of koi){ const l=LINKS[k.name]; if(!l)continue;
+  const a=document.createElement('a');a.className='pill';a.href=l[1];a.target='_blank';a.rel='noopener';
+  a.innerHTML=l[0]+' <i>↗</i>';pillBox.appendChild(a);
+  const p={a,k,x:-200,y:-200,init:false};pills.push(p);
+  a.addEventListener('pointerenter',()=>k.hold=1);a.addEventListener('pointerleave',()=>k.hold=0);
+  a.addEventListener('focus',()=>k.hold=1);a.addEventListener('blur',()=>k.hold=0);
+  k.base*=.72; }
+
+/* ---------- simulation ---------- */
+function stepKoi(dt){
+  const m=MF(), margin=L*.55;
+  for(const k of koi){
+    k.tNext-=dt;
+    const gather=ptr.active&&((ptr.touch&&ptr.down&&now-ptr.tapT>.35)||(!ptr.touch&&now-ptr.last<3))&&k.fleeT<=0
+        &&(.5+.5*Math.sin(now*.11+k.i*1.9)>.18)&&k.attn>.12;
+    if(k.fleeT>0){k.fleeT-=dt;}
+    else if(gather){ k.orbA+=dt*.35*k.dir; const r=k.orbR; k.tx=ptr.x+Math.cos(k.orbA)*r; k.ty=ptr.y+Math.sin(k.orbA)*r; k.tNext=1; }
+    else if(k.tNext<=0||Math.hypot(k.tx-k.pos.x,k.ty-k.pos.y)<50){
+      k.tx=rnd(-.02,1.02)*W;k.ty=rnd(-.02,1.02)*H;k.tNext=rnd(4,9); }
+    // steering vector
+    let vx=k.tx-k.pos.x,vy=k.ty-k.pos.y; const dl=Math.hypot(vx,vy)||1;vx/=dl;vy/=dl;
+    for(const o of koi){ if(o===k)continue; const dx=k.pos.x-o.pos.x,dy=k.pos.y-o.pos.y,d=Math.hypot(dx,dy);
+      if(d<L*.5&&d>0){const w=(1-d/(L*.5))*1.1;vx+=dx/d*w;vy+=dy/d*w;} }
+    const wx=clamp((margin-k.pos.x)/margin,0,1)-clamp((k.pos.x-(W-margin))/margin,0,1);
+    const wy=clamp((margin-k.pos.y)/margin,0,1)-clamp((k.pos.y-(H-margin))/margin,0,1);
+    vx+=wx*1.6;vy+=wy*1.6;
+    const want=Math.atan2(vy,vx), diff=wrapA(want-k.th);
+    const fleeing=k.fleeT>0, maxT=(fleeing?3:1.35)*m;
+    const om=clamp(diff*2.4,-maxT,maxT); k.th+=om*dt; k.sm+=((om/Math.max(maxT,.01))-k.sm)*Math.min(1,dt*3.5);
+    // speed
+    let boost=1; if(fleeing){ boost=1+(k.boost-1)*clamp(k.fleeT/(k.fleeT0*.7),0,1); }
+    let sp=k.base*(L/240)*boost*(1-.35*Math.abs(k.sm));
+    if(gather){const d=Math.hypot(ptr.x-k.pos.x,ptr.y-k.pos.y); sp*=clamp(d/(k.orbR*1.6),.45,1.5);}
+    if(k.hold){sp*=.04;}
+    sp*=m; k.v+=(sp-k.v)*Math.min(1,dt*2.2);
+    k.pos.x+=Math.cos(k.th)*k.v*dt;k.pos.y+=Math.sin(k.th)*k.v*dt;
+    k.ph+=dt*(2.2+k.v/(L*.045))*(reduce?.6:1);
+    k.wake-=dt; if(k.fleeT>0&&k.wake<=0){k.wake=.45;ripple(k.pos.x+Math.cos(k.th)*L*.3,k.pos.y+Math.sin(k.th)*L*.3,.28);}
+  }
+}
+let nextDrop=3;
+function stepWorld(dt){
+  stepKoi(dt);
+  const m=MF();
+  for(const p of petals){ p.ph+=dt*.4; p.x+=(p.vx+Math.sin(p.ph)*3)*dt*m;p.y+=(p.vy+Math.cos(p.ph*.8)*3)*dt*m;p.rot+=dt*.12*m*Math.sin(p.ph);
+    const pad=60;if(p.x>W+pad)p.x=-pad;if(p.x<-pad)p.x=W+pad;if(p.y>H+pad)p.y=-pad;if(p.y<-pad)p.y=H+pad; }
+  for(const lo of lotuses)lo.pop=Math.max(0,lo.pop-dt*2.2);
+  nextDrop-=dt; if(nextDrop<=0){nextDrop=reduce?rnd(10,16):rnd(4,9);ripple(rnd(.1,.9)*W,rnd(.1,.9)*H,.35);}
+  dayV+=(dayT-dayV)*(1-Math.exp(-dt*1.7)); roseV+=(roseT-roseV)*(1-Math.exp(-dt*1.7));
+  // pills follow their koi
+  for(const p of pills){ const k=p.k,fx=Math.cos(k.th),fy=Math.sin(k.th);
+    const tx=k.pos.x-fx*L*.04-fy*(L*.15+14), ty=k.pos.y-fy*L*.04+fx*(L*.15+14);
+    const hw=(p.a.offsetWidth||90)/2+10,hh=26;
+    const cx=clamp(tx,hw,W-hw), cy=clamp(ty,hh+8,H-hh-8);
+    if(!p.init){p.x=cx;p.y=cy;p.init=true;p.a.classList.add('on');}
+    const s=1-Math.exp(-dt*(k.hold?12:4)); p.x+=(cx-p.x)*s;p.y+=(cy-p.y)*s;
+    p.a.style.transform=`translate(${(p.x-hw+10).toFixed(1)}px,${(p.y-hh).toFixed(1)}px)`; }
+}
+
+/* ---------- render ---------- */
+const waterCol=()=>{const d=[.10,.42,.43],dd=[.83,.94,.87],r=[.56,.29,.37],rd=[.97,.83,.87];
+  const a=d.map((v,i)=>v+(dd[i]-v)*dayV),b=r.map((v,i)=>v+(rd[i]-v)*dayV);return a.map((v,i)=>v+(b[i]-v)*roseV);};
+function bindQuad(p){gl.useProgram(p.p);const loc=gl.getAttribLocation(p.p,'a_p');gl.bindBuffer(gl.ARRAY_BUFFER,quad);
+  gl.enableVertexAttribArray(loc);gl.vertexAttribPointer(loc,2,gl.FLOAT,false,0,0);}
+function commonU(p){const U=p.U;gl.uniform2f(U.u_res,W,H);gl.uniform1f(U.u_dpr,DPR);gl.uniform1f(U.u_time,tShader);
+  gl.uniform1f(U.u_day,dayV);gl.uniform1f(U.u_rose,roseV);
+  for(let i=0;i<16;i++){const age=now-ripB[i];rips[i*4+2]=age;rips[i*4+3]=(age>0&&age<4.6)?ripS[i]:0;}
+  gl.uniform4fv(U.u_rip,rips);}
+let tShader=0,wcol=[0,0,0];
+function drawMesh(tex,o){
+  const U=PM.U;
+  gl.activeTexture(gl.TEXTURE0);gl.bindTexture(gl.TEXTURE_2D,tex.tex);
+  gl.uniform2f(U.u_pos,o.x,o.y);gl.uniform2f(U.u_size,o.w,o.h);gl.uniform1f(U.u_rot,o.rot);
+  gl.uniform2f(U.u_off,o.ox||0,o.oy||0);
+  gl.uniform1f(U.u_ph,o.ph||0);gl.uniform1f(U.u_amp,o.amp||0);gl.uniform1f(U.u_turn,o.turn||0);gl.uniform1f(U.u_fin,o.fin||0);
+  gl.uniform1f(U.u_alpha,o.alpha);gl.uniform1f(U.u_mode,o.shadow?1:0);gl.uniform1f(U.u_koi,o.koi?1:0);
+  gl.drawElements(gl.TRIANGLES,idx.length,gl.UNSIGNED_SHORT,0);
+}
+function fadeIn(t){return t.ready?clamp((performance.now()-t.t0)/1100,0,1):0;}
+function render(){
+  gl.disable(gl.BLEND);
+  bindQuad(PF);commonU(PF);gl.activeTexture(gl.TEXTURE0);gl.bindTexture(gl.TEXTURE_2D,floorTex.tex);gl.uniform1i(PF.U.u_floor,0);
+  gl.drawArrays(gl.TRIANGLE_STRIP,0,4);
+  gl.enable(gl.BLEND);gl.blendFunc(gl.ONE,gl.ONE_MINUS_SRC_ALPHA);
+  // meshes
+  gl.useProgram(PM.p);const loc=gl.getAttribLocation(PM.p,'a_uv');gl.bindBuffer(gl.ARRAY_BUFFER,meshUV);
+  gl.enableVertexAttribArray(loc);gl.vertexAttribPointer(loc,2,gl.FLOAT,false,0,0);gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER,meshIdx);
+  gl.uniform2f(PM.U.u_res,W,H);gl.uniform1i(PM.U.u_tex,0);gl.uniform3f(PM.U.u_water,wcol[0],wcol[1],wcol[2]);
+  const amp=reduce?.5:1;
+  const koiO=k=>{const t=T[k.name],asp=t.ready?t.w/t.h:2.4,w=L*k.mult,h=w/asp;
+    return {x:k.pos.x,y:k.pos.y,w,h,rot:k.th+Math.PI,ph:k.ph,amp:(.55+.45*clamp(k.v/55,0,1.4))*amp,turn:k.sm,fin:amp,alpha:fadeIn(t),koi:true};};
+  for(const k of koi){const o=koiO(k);o.shadow=true;o.ox=9;o.oy=15;drawMesh(T[k.name],o);}
+  for(const k of koi){drawMesh(T[k.name],koiO(k));}
+  // pads (shadow + body)
+  const padO=p=>{const sz=Math.max(90,vmin*p.s),t=T[p.n],asp=t.ready?t.w/t.h:1;
+    const dm=MF();return {x:p.x*W+Math.sin(now*.07*dm+p.ph)*22*dm,y:p.y*H+Math.cos(now*.06*dm+p.ph)*18*dm,w:sz,h:sz/asp,rot:p.rot+now*p.sp*dm,alpha:fadeIn(t)};};
+  for(const p of pads){const o=padO(p);o.shadow=true;o.ox=6;o.oy=10;drawMesh(T[p.n],o);}
+  for(const p of pads){drawMesh(T[p.n],padO(p));}
+  // lotus
+  for(const lo of lotuses){const sz=Math.max(110,vmin*lo.s),c=lotusPos(lo,sz),t=T[lo.n],asp=t.ready?t.w/t.h:1;
+    const sc=1+.012*Math.sin(now*.8+lo.ph)+.14*Math.sin(lo.pop*Math.PI)*lo.pop;
+    const o={x:c.x,y:c.y,w:sz*sc,h:sz*sc/asp,rot:lo.rot+Math.sin(now*.15+lo.ph)*.08+lo.pop*.25,alpha:fadeIn(t)};
+    const s={...o,shadow:true,ox:6,oy:10};drawMesh(t,s);drawMesh(t,o);}
+  // petals
+  for(const p of petals){const t=T[p.n],asp=t.ready?t.w/t.h:1.7,w=Math.max(34,vmin*.075);
+    drawMesh(t,{x:p.x,y:p.y,w,h:w/asp,rot:p.rot,alpha:fadeIn(t)*.95});}
+  // overlay
+  bindQuad(PO);commonU(PO);const m=moon();gl.uniform2f(PO.U.u_moon,m.x,m.y);gl.uniform1f(PO.U.u_moonR,m.r);
+  gl.drawArrays(gl.TRIANGLE_STRIP,0,4);
+}
+
+/* ---------- loop ---------- */
+let last=performance.now(),acc=0,frames=0,hidden=false;
+function frame(tm){
+  requestAnimationFrame(frame); if(hidden)return;
+  let dt=Math.min(.05,(tm-last)/1000);last=tm; now+=dt; tShader+=dt*(reduce?.3:1);
+  stepWorld(dt); const w=waterCol();wcol=w; render();
+  // adaptive resolution
+  acc+=dt;frames++; if(acc>2){const fps=frames/acc;acc=0;frames=0;
+    if(fps<40&&dprCap>.8){dprCap=Math.max(.75,dprCap*.8);resize();} }
+}
+document.addEventListener('visibilitychange',()=>{hidden=document.hidden;last=performance.now();});
+// warm start so koi are spread out and the first frame already looks alive
+for(let i=0;i<120;i++){now+=1/30;stepKoi(1/30);}
+now=0;
+requestAnimationFrame(frame);
+})();
+</script>
+</body>
+</html>
